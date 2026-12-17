@@ -8,4 +8,5 @@
 !/files/.gitkeep
 
 # Dev assets
+/.vscode
 **/tmp
