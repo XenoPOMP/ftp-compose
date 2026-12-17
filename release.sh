@@ -32,6 +32,14 @@ cleanup() {
 copy-asset() {
     cp $1 $2 ; ok "cp $1 -> $2"
 }
+# Rewrites the released compose file for use without the build context:
+# drops "build: ." and pins "image:" to the tag that was just saved.
+patch-compose() {
+    local tmp="$1.tmp"
+    sed -e '/^[[:space:]]*build:[[:space:]]*\.[[:space:]]*$/d' \
+        -e "s|^\([[:space:]]*image:\).*|\1 $TAG|" "$1" > "$tmp" && mv "$tmp" "$1"
+    ok "Patched $1 (removed build, set image to $TAG)"
+}
 # =======================================================================================
 
 
@@ -63,6 +71,7 @@ docker save -o $ARCHIVE_FILE $TAG   &>/dev/null ; ok "Saved $TAG_LABEL as $ARCHI
 
 step "Copying templates into build folder"
 copy-asset compose.yaml build/docker-compose.yml
+patch-compose build/docker-compose.yml
 copy-asset templates/install.sh build/install.sh
 copy-asset templates/.gitkeep build/files/.gitkeep
 
