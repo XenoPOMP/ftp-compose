@@ -1,0 +1,9 @@
+# Keep the build context small: served content and repository metadata never
+# need to reach the daemon (Dockerfile + nginx.conf are all the build uses).
+files/
+release/
+.git/
+.gitignore
+compose.yaml
+README.md
+.dockerignore

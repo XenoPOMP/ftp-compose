@@ -1,5 +1,7 @@
 # Release artifacts
 /release
 
-# Mounted volumes
-/files
+# Mounted volumes: the served content stays untracked, but the mount point
+# itself has to exist for `docker compose up` after a fresh clone.
+/files/*
+!/files/.gitkeep

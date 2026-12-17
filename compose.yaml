@@ -1,0 +1,25 @@
+services:
+  files:
+    build: .
+    image: anonymous-file-server:latest
+    restart: unless-stopped
+    ports:
+      # Host port 80 -> unprivileged container port. Drop this mapping (or move
+      # it behind a reverse proxy) if 80 is already taken by another listener.
+      - "80:8080"
+    volumes:
+      - ./files:/srv/files:ro
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
