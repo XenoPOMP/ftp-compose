@@ -27,6 +27,9 @@ cleanup() {
     if [[ -d $1 ]]; then
         rm -rf $1 ; mkdir $1
         ok "Cleared $1 dir"
+    else
+        mkdir -p $1
+        ok "Created $1 dir"
     fi
 }
 copy-asset() {
@@ -79,5 +82,8 @@ cat build/install.sh | sed "s/PASTE VERSION HERE/$VERSION/g" | tee build/install
 
 copy-asset templates/.gitkeep build/files/.gitkeep
 
+step "Creating archive"
+FILES="$(find build \( -type f \) -and \( -not -wholename "*/files/*" \))"
+tar -czf release/$TAG.tar.gz $FILES ; ok "Created release/$TAG.tar.gz with these contents:" ; echo "$(tar -tzf release/$TAG.tar.gz)"
 
 # =======================================================================================
