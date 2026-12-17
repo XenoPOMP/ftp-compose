@@ -1,4 +1,5 @@
 # Release artifacts
+/build
 /release
 
 # Mounted volumes: the served content stays untracked, but the mount point
