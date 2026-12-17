@@ -14,4 +14,21 @@ color() {
 }
 # ======================================================================================
 
-# chmod -R a+rX files
+compose() {
+  docker-compose $@
+}
+
+IMAGE="PASTE IMAGE HERE"
+VERSION="PASTE VERSION HERE"
+TAG="$IMAGE:$VERSION"
+
+step "Prepare files"
+chmod -R a+rX files         ; ok "Fixed file permissions"
+
+step "Loading image"
+compose down &>/dev/null                  ; ok "Stopped app"
+docker rmi $TAG &>/dev/null               ; ok "Removed previous tag"
+docker load -i ./images/*.tar &>/dev/null ; ok "Loaded image $TAG"
+
+step "Running the app"
+compose up -d &>/dev/null ; ok "App is running"

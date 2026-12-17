@@ -72,7 +72,11 @@ docker save -o $ARCHIVE_FILE $TAG   &>/dev/null ; ok "Saved $TAG_LABEL as $ARCHI
 step "Copying templates into build folder"
 copy-asset compose.yaml build/docker-compose.yml
 patch-compose build/docker-compose.yml
+
 copy-asset templates/install.sh build/install.sh
+cat build/install.sh | sed "s/PASTE IMAGE HERE/$IMAGE/g" | tee build/install.sh &>/dev/null
+cat build/install.sh | sed "s/PASTE VERSION HERE/$VERSION/g" | tee build/install.sh &>/dev/null
+
 copy-asset templates/.gitkeep build/files/.gitkeep
 
 
