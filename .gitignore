@@ -6,3 +6,6 @@
 # itself has to exist for `docker compose up` after a fresh clone.
 /files/*
 !/files/.gitkeep
+
+# Dev assets
+**/tmp
