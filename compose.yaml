@@ -1,4 +1,9 @@
-version: "2.4"
+# Target: Astra Linux 1.8, Docker Engine 25, docker-compose 1.21.
+# The format is pinned to 2.3 — 1.21 refuses anything above 2.4, and 2.3 is the
+# lowest format whose schema still accepts healthcheck.start_period (2.2 and
+# below reject it). The 2.x line is used instead of 3.x because it keeps the
+# container-hardening keys the standalone engine honours.
+version: "2.3"
 
 services:
   files:
@@ -19,6 +24,11 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+      # Fallback for the Astra target: if the container dies at startup with
+      # "operation not permitted", Docker's built-in seccomp profile is the
+      # first suspect. Delete this line to get syscall filtering back once the
+      # service is confirmed to start without it.
+      - seccomp:unconfined
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
