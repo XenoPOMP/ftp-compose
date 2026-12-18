@@ -18,7 +18,7 @@ compose() {
     docker compose -f test/docker-compose.yml $@
 }
 
-step "Preparing"
+step "Preparing tests"
 docker load -i test/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
 compose down &>/dev/null                        ; ok "Stopped previous compose projects"
 
