@@ -85,9 +85,9 @@ fi
 
 # Print error message with red color
 if [ ! "$deployed" -eq 1 ]; then
-    echo $(color "$BOLD$RED" "App can\`t run at $PROD_ENV_LABEL...")
+    echo $(color "$BOLD$RED" "APP CAN\`T RUN AT $PROD_ENV_LABEL...")
     exit 1
 fi
 
-info "Sandbox stays up: docker compose -f $TESTS_FOLDER/docker-compose.yml exec test bash"
-echo $(color "$BOLD$GREEN" "App can run at $PROD_ENV_LABEL!")
+compose down -v --remove-orphans &>/dev/null ; ok "Stopped compose stack after successful test run"
+echo $(color "$BOLD$GREEN" "APP CAN RUN AT $PROD_ENV_LABEL!")
