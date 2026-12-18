@@ -22,6 +22,10 @@ RUN mkdir -p /opt/xenopomp/project ; tar -xzf /root/share/prod.tar.gz -C /opt/xe
 # Switch to project folder before running tests
 WORKDIR /opt/xenopomp/project
 
+# Seccomp profile used by STRICT_SECCOMP=1 (see docker-entrypoint.sh). The explicit
+# mode matters: a 0600 file here is unreadable once the daemon loads it.
+COPY --chmod=0644 src/strict-seccomp.json /etc/docker/strict-seccomp.json
+
 # A daemon cannot run inside a build layer, so it is started when the container starts.
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -28,7 +28,7 @@ services:
       # "operation not permitted", Docker's built-in seccomp profile is the
       # first suspect. Delete this line to get syscall filtering back once the
       # service is confirmed to start without it.
-      - seccomp:unconfined
+      # - seccomp:unconfined
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s

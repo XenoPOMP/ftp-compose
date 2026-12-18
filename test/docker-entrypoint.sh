@@ -7,7 +7,22 @@ mount -o remount,rw /sys/fs/cgroup 2>/dev/null || true
 
 mkdir -p /run /var/lib/docker
 
-dockerd >/var/log/dockerd.log 2>&1 &
+# STRICT_SECCOMP=1 makes the nested daemon enforce test/src/strict-seccomp.json as
+# its *default* profile, which denies mkdir() so nginx cannot create its /tmp paths
+# and exits with "Operation not permitted". That reproduces the situation the
+# `seccomp:unconfined` entry in compose.yaml exists to escape; left unset, this
+# sandbox is as permissive as the dev host and can never notice a missing fallback.
+dockerd_opts=""
+case "${STRICT_SECCOMP:-}" in
+    1|true|yes) dockerd_opts="--seccomp-profile=/etc/docker/strict-seccomp.json" ;;
+esac
+if [ -n "$dockerd_opts" ]; then
+    echo "nested dockerd uses a strict default seccomp profile ($dockerd_opts)"
+fi
+
+# Unquoted deliberately: dockerd_opts is either empty or one flag, and a quoted
+# empty value would be passed to dockerd as an argument.
+dockerd $dockerd_opts >/var/log/dockerd.log 2>&1 &
 
 i=0
 until docker info >/dev/null 2>&1; do
