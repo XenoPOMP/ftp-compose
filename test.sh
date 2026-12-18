@@ -15,11 +15,12 @@ color() {
 # ======================================================================================
 
 TESTS_FOLDER="test"
+PROJECT_NAME="$(cat package.json | jq -r '.name')"
 
 compose() {
     # "$@" must stay quoted: unquoted, a `--format '{{.X}} {{.Y}}'` argument is
     # word-split and docker receives a broken template.
-    docker compose -f $TESTS_FOLDER/docker-compose.yml "$@"
+    COMPOSE_PROJECT_NAME="$PROJECT_NAME-test-prod" docker compose -f $TESTS_FOLDER/docker-compose.yml "$@"
 }
 
 # Generate production image of app that will be tested
