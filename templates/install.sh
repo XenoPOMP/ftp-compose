@@ -23,7 +23,8 @@ VERSION="PASTE VERSION HERE"
 TAG="$IMAGE:$VERSION"
 
 step "Prepare files"
-chmod -R a+rX files         ; ok "Fixed file permissions"
+mkdir -p files ;
+chmod -R a+rX files                       ; ok "Fixed file permissions"
 
 step "Loading image"
 compose down &>/dev/null                  ; ok "Stopped app"
