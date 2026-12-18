@@ -13,13 +13,22 @@ i=0
 until docker info >/dev/null 2>&1; do
     i=$((i + 1))
     if [ "$i" -ge 60 ]; then
-        echo "dockerd did not become ready in 60s" >&2
+        # Exiting here would stop the sandbox a minute after it was created, which
+        # reads as "the container came up and then went down" and throws away the
+        # only place the failure is visible. Stay up so it can be inspected.
+        echo "dockerd did not become ready in 60s; sandbox stays up for debugging" >&2
         cat /var/log/dockerd.log >&2
-        exit 1
+        break
     fi
     sleep 1
 done
 
-echo "dockerd ready: server $(docker info --format '{{.ServerVersion}}'), storage $(docker info --format '{{.Driver}}')"
+# Both lookups are defaulted because a failing substitution in an assignment
+# aborts the script under `set -e`, and the sandbox must not die on a status line.
+if docker info >/dev/null 2>&1; then
+    echo "dockerd ready: server $(docker info --format '{{.ServerVersion}}' 2>/dev/null || echo unknown), storage $(docker info --format '{{.Driver}}' 2>/dev/null || echo unknown)"
+else
+    echo "dockerd is not responding - do not run install.sh until \`docker info\` works inside" >&2
+fi
 
 exec "$@"

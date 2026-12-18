@@ -29,4 +29,23 @@ docker load -i test/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
 compose down &>/dev/null                        ; ok "Stopped previous compose projects"
 
 step "Running tests"
-compose up -d --build
+compose up -d --build || { fail "sandbox container did not start"; exit 1; }
+
+# CMD is 'tail -f /dev/null' so the sandbox survives the deploy; the deliverable is
+# therefore started here, once the nested daemon is actually reachable.
+step "Waiting for the nested daemon"
+ready=0
+for i in $(seq 1 60); do
+    if compose exec -T test docker info >/dev/null 2>&1; then ready=1; break; fi
+    sleep 1
+done
+if [ "$ready" -ne 1 ]; then
+    fail "nested dockerd never became ready in 60s (see: docker logs test-test-1)"
+    exit 1
+fi
+ok "Nested daemon ready"
+
+step "Deploying the deliverable"
+compose exec -T test ./install.sh || fail "install.sh failed inside the sandbox"
+
+info "Sandbox is left running: compose exec test bash"
