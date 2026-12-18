@@ -10,6 +10,6 @@ RUN apt -o Acquire::AllowInsecureRepositories=true update
 RUN apt install -y --allow-unauthenticated docker.io docker-compose
 
 # Setup docker
-# RUN /etc/init.d/docker start
+RUN /etc/init.d/docker start
 
 CMD ["tail", "-f", "/dev/null"]
