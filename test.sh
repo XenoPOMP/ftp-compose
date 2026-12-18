@@ -17,6 +17,7 @@ color() {
 TESTS_FOLDER="test"
 PROJECT_NAME="$(cat package.json | jq -r '.name')"
 export COMPOSE_PROJECT_NAME="$PROJECT_NAME-test-prod"
+PROD_ENV_LABEL="Astra Linux >= 1.7, Docker Engine >= 20, Docker Compose == 1.21"
 
 compose() {
     # "$@" must stay quoted: unquoted, a `--format '{{.X}} {{.Y}}'` argument is
@@ -81,6 +82,12 @@ if [ "$deployed" -eq 0 ]; then
     fail "no app container reached a settled state in 90s - if CMD is not ./install.sh, run it with: compose exec test ./install.sh"
     compose logs --tail 25 test 2>&1 | sed 's/^/    /'
 fi
-[ "$deployed" -eq 1 ] || exit 1
+
+# Print error message with red color
+if [ ! "$deployed" -eq 1 ]; then
+    echo $(color "$BOLD$RED" "App can\`t run at $PROD_ENV_LABEL...")
+    exit 1
+fi
 
 info "Sandbox stays up: docker compose -f $TESTS_FOLDER/docker-compose.yml exec test bash"
+echo $(color "$BOLD$GREEN" "App can run at $PROD_ENV_LABEL!")
