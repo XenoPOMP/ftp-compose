@@ -14,20 +14,22 @@ color() {
 }
 # ======================================================================================
 
+TESTS_FOLDER="test"
+
 compose() {
     # "$@" must stay quoted: unquoted, a `--format '{{.X}} {{.Y}}'` argument is
     # word-split and docker receives a broken template.
-    docker compose -f test/docker-compose.yml "$@"
+    docker compose -f $TESTS_FOLDER/docker-compose.yml "$@"
 }
 
 # Generate production image of app that will be tested
 ./release.sh
-rm -rf test/src/*.tar.gz
-cp release/*.tar.gz test/src/prod.tar.gz
+rm -rf $TESTS_FOLDER/src/*.tar.gz
+cp release/*.tar.gz $TESTS_FOLDER/src/prod.tar.gz
 
 # Now lets run tests!
 step "Preparing tests"
-docker load -i test/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
+docker load -i $TESTS_FOLDER/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
 # -v clears the nested daemon's /var/lib/docker. Without it a dockerd that was
 # killed instead of stopped leaves stale libnetwork records behind, and the next
 # deploy dies with "network project_default is ambiguous (2 matches found on name)".
@@ -78,4 +80,4 @@ if [ "$deployed" -eq 0 ]; then
 fi
 [ "$deployed" -eq 1 ] || exit 1
 
-info "Sandbox stays up: docker compose -f test/docker-compose.yml exec test bash"
+info "Sandbox stays up: docker compose -f $TESTS_FOLDER/docker-compose.yml exec test bash"
