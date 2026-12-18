@@ -4,3 +4,9 @@ services:
   test:
     build: .
     restart: no
+    privileged: true
+    volumes:
+      - docker-storage:/var/lib/docker
+
+volumes:
+  docker-storage:

@@ -9,7 +9,8 @@ RUN apt -o Acquire::AllowInsecureRepositories=true update
 # Install new deps
 RUN apt install -y --allow-unauthenticated docker.io docker-compose
 
-# Setup docker
-RUN /etc/init.d/docker start
+# A daemon cannot run inside a build layer, so it is started when the container starts.
+COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 CMD ["tail", "-f", "/dev/null"]
