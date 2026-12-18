@@ -18,6 +18,10 @@ compose() {
     docker compose -f test/docker-compose.yml $@
 }
 
+# Generate production image of app that will be tested
+./release.sh
+
+# Now lets run tests!
 step "Preparing tests"
 docker load -i test/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
 compose down &>/dev/null                        ; ok "Stopped previous compose projects"
