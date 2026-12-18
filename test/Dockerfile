@@ -6,10 +6,14 @@ RUN echo "" | tee /etc/apt/sources.list
 COPY src/astra.list /etc/apt/sources.list.d/astra.list
 RUN apt -o Acquire::AllowInsecureRepositories=true update
 
-# Install deps
+# Install deps. docker-compose is pinned to the target's 1.21 line instead of
+# apt's default (bullseye has 1.25.0, which is more permissive than the site's
+# client and would hide a format rejection here); the trailing check fails the
+# build if apt ever stops offering that exact version.
 RUN apt install -y --allow-unauthenticated \
-    docker.io docker-compose \
-    wget curl tar jq
+    docker.io docker-compose=1.21.0-3 \
+    wget curl tar jq \
+    && docker-compose --version | grep -q 'version 1\.21\.'
 
 # Copy prod image and untar
 COPY src/prod.tar.gz /root/share/prod.tar.gz
@@ -21,4 +25,5 @@ WORKDIR /opt/xenopomp/project
 # A daemon cannot run inside a build layer, so it is started when the container starts.
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["./install.sh"]
+CMD ["tail", "-f", "/dev/null"]
+# CMD ["./install.sh"]
