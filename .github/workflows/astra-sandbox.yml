@@ -1,0 +1,128 @@
+name: astra-sandbox
+
+# End-to-end check of the offline deliverable: ./test.sh runs ./release.sh, then
+# executes the packed install.sh + docker-compose.yml inside the Astra Linux
+# container on the pinned docker-compose 1.21 client (test/Dockerfile).
+#
+# STRICT_SECCOMP=1 is what makes this job able to fail on the seccomp fallback. The
+# nested daemon then enforces test/src/strict-seccomp.json (mkdir/mkdirat denied) as
+# its *default* profile, so `seccomp:unconfined` in compose.yaml becomes a hard
+# requirement and removing it turns the job red. It is still a simulation: the
+# sandbox shares the runner kernel, so nothing here says which syscall Astra blocks.
+
+on:
+  push:
+    branches: [main, feat/test]
+  pull_request:
+    branches: [main, feat/test]
+  workflow_dispatch:
+    inputs:
+      strict_seccomp:
+        description: 'Enforce a strict default seccomp profile in the nested daemon'
+        type: choice
+        options: ['1', '0']
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astra-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Absent on push/pull_request, where the strict scenario is the one worth gating on.
+  STRICT_SECCOMP: ${{ github.event.inputs.strict_seccomp || '1' }}
+
+jobs:
+  sandbox:
+    name: deliverable on Astra + compose 1.21
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # test/images/astra.tar is a ~208 MB Git LFS object; without lfs it checks
+          # out as a 134-byte pointer and `docker load` fails much later.
+          lfs: true
+
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          docker version --format 'docker server {{.Server.Version}}'
+          docker compose version
+          docker buildx version
+          jq --version
+          git lfs version
+
+      - name: Guard the LFS asset
+        run: |
+          set -euo pipefail
+          size=$(stat -c %s test/images/astra.tar)
+          if [ "$size" -lt 1000000 ]; then
+            echo "::error::test/images/astra.tar is $size bytes - that is an LFS pointer, not the image. Check git-lfs on the runner and that the object was pushed with: git lfs push --all origin"
+            exit 1
+          fi
+          echo "astra.tar: $size bytes"
+
+      - name: Test the deliverable
+        run: ./test.sh
+
+      - name: Guard the shipped compose file
+        run: |
+          set -euo pipefail
+          tag="$(jq -r '.name + ":" + .version' package.json)"
+          if grep -qE '^[[:space:]]*build:' build/docker-compose.yml; then
+            echo "::error::build/docker-compose.yml still references the build context - the target host has no source tree"
+            exit 1
+          fi
+          grep -qE "^[[:space:]]*image: ${tag}\$" build/docker-compose.yml
+          grep -qE '^version: "2\.3"$' build/docker-compose.yml
+          echo "shipped compose: build-context-free, image pinned to $tag, format 2.3"
+
+      - name: Sandbox logs
+        if: failure()
+        run: |
+          set -uo pipefail
+          # test.sh exports COMPOSE_PROJECT_NAME, so the sandbox is NOT reachable
+          # under the directory-derived project name and `compose logs` prints nothing.
+          export COMPOSE_PROJECT_NAME="$(jq -r .name package.json)-test-prod"
+          docker ps -a
+          docker compose -f test/docker-compose.yml logs --tail 200 || true
+
+      - name: Stage the archive
+        if: always()
+        run: |
+          set -euo pipefail
+          tag="$(jq -r '.name + ":" + .version' package.json)"
+          if [ -f "release/${tag}.tar.gz" ]; then
+            mkdir -p dist
+            # The archive name carries ':', which artifact extraction cannot
+            # reproduce on Windows, so hand it over under a safe name.
+            cp "release/${tag}.tar.gz" "dist/${tag/:/-}.tar.gz"
+            echo "staged dist/${tag/:/-}.tar.gz"
+          else
+            echo "::warning::release/${tag}.tar.gz was not produced"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deliverable
+          path: dist/*.tar.gz
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## Release deliverable"
+            echo
+            echo "- nested daemon seccomp: \`STRICT_SECCOMP=${STRICT_SECCOMP}\` (simulation of a strict distro profile)"
+            echo "- compose client pinned to the 1.21 line, from \`test/Dockerfile\`"
+            echo
+            echo '```'
+            tar -tzf dist/*.tar.gz 2>/dev/null || echo "(no archive staged)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
