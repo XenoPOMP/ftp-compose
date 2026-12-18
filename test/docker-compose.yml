@@ -1,0 +1,17 @@
+version: "2.3"
+
+services:
+  test:
+    build: .
+    restart: no
+    privileged: true
+    environment:
+      # STRICT_SECCOMP=1 makes the nested daemon deny mkdir() by default, which is
+      # the only condition under which the `seccomp:unconfined` entry of the shipped
+      # compose file is actually required: STRICT_SECCOMP=1 ./test.sh
+      - STRICT_SECCOMP=${STRICT_SECCOMP:-}
+    volumes:
+      - docker-storage:/var/lib/docker
+
+volumes:
+  docker-storage:

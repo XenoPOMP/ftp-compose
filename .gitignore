@@ -10,3 +10,6 @@
 # Dev assets
 /.vscode
 **/tmp
+
+# Test assets
+/test/src/*.tar.gz

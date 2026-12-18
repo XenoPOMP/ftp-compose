@@ -1,0 +1,13 @@
+{
+	"defaultAction": "SCMP_ACT_ALLOW",
+	"syscalls": [
+		{
+			"names": [
+				"mkdir",
+				"mkdirat"
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"comment": "Denies the syscall nginx needs to create its temp paths under /tmp, so the master exits with 'mkdir() \"/tmp/client_body\" failed (1: Operation not permitted)'. Stands in for a distribution whose built-in seccomp profile blocks a syscall the container needs - the condition the 'seccomp:unconfined' entry in compose.yaml exists to escape."
+		}
+	]
+}

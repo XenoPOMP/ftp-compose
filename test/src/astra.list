@@ -1,0 +1,4 @@
+deb http://deb.debian.org/debian bullseye main
+# buster is the only reachable suite that carries docker-compose 1.21 (1.21.0-3);
+# bullseye ships 1.25.0, which accepts compose keys the target's client rejects.
+deb http://archive.debian.org/debian buster main
