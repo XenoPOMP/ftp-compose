@@ -20,6 +20,8 @@ compose() {
 
 # Generate production image of app that will be tested
 ./release.sh
+rm -rf test/src/*.tar.gz
+cp release/*.tar.gz test/src/prod.tar.gz
 
 # Now lets run tests!
 step "Preparing tests"

@@ -12,4 +12,4 @@
 **/tmp
 
 # Test assets
-/test/src/*.tar
+/test/src/*.tar.gz
