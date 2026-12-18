@@ -31,4 +31,41 @@ else
     echo "dockerd is not responding - do not run install.sh until \`docker info\` works inside" >&2
 fi
 
-exec "$@"
+# Run the command as a child instead of exec-ing it. PID 1 has to stay in this
+# script: install.sh exits non-zero when a deploy fails, and if it were PID 1 that
+# would stop the sandbox and take the daemon, the app and the logs with it.
+"$@" &
+cmd=$!
+
+# A SIGKILLed dockerd leaves half-removed records in the persisted
+# /var/lib/docker, which shows up on the next run as
+# "network project_default is ambiguous (2 matches found on name)".
+on_signal() {
+    kill "$cmd" 2>/dev/null || true
+    pid=$(cat /var/run/docker.pid 2>/dev/null || true)
+    if [ -n "$pid" ]; then
+        kill -TERM "$pid" 2>/dev/null || true
+        j=0
+        while kill -0 "$pid" 2>/dev/null && [ "$j" -lt 20 ]; do
+            sleep 1
+            j=$((j + 1))
+        done
+    fi
+    exit 0
+}
+trap on_signal TERM INT
+
+status=0
+# dash does not run a trap while it is blocked in `wait`, so the child is polled
+# from a foreground sleep instead — otherwise a `docker stop` during the deploy
+# kills this shell outright and dockerd is SIGKILLed mid-write.
+while kill -0 "$cmd" 2>/dev/null; do
+    sleep 1
+done
+wait "$cmd" || status=$?
+echo "command exited with status $status; sandbox stays up for inspection" >&2
+
+# Same reason for the keep-alive: a foreground sleep keeps the trap reachable.
+while :; do
+    sleep 5
+done

@@ -15,7 +15,9 @@ color() {
 # ======================================================================================
 
 compose() {
-    docker compose -f test/docker-compose.yml $@
+    # "$@" must stay quoted: unquoted, a `--format '{{.X}} {{.Y}}'` argument is
+    # word-split and docker receives a broken template.
+    docker compose -f test/docker-compose.yml "$@"
 }
 
 # Generate production image of app that will be tested
@@ -26,13 +28,14 @@ cp release/*.tar.gz test/src/prod.tar.gz
 # Now lets run tests!
 step "Preparing tests"
 docker load -i test/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
-compose down &>/dev/null                        ; ok "Stopped previous compose projects"
+# -v clears the nested daemon's /var/lib/docker. Without it a dockerd that was
+# killed instead of stopped leaves stale libnetwork records behind, and the next
+# deploy dies with "network project_default is ambiguous (2 matches found on name)".
+compose down -v --remove-orphans &>/dev/null      ; ok "Stopped previous compose projects"
 
 step "Running tests"
 compose up -d --build || { fail "sandbox container did not start"; exit 1; }
 
-# CMD is 'tail -f /dev/null' so the sandbox survives the deploy; the deliverable is
-# therefore started here, once the nested daemon is actually reachable.
 step "Waiting for the nested daemon"
 ready=0
 for i in $(seq 1 60); do
@@ -45,7 +48,34 @@ if [ "$ready" -ne 1 ]; then
 fi
 ok "Nested daemon ready"
 
-step "Deploying the deliverable"
-compose exec -T test ./install.sh || fail "install.sh failed inside the sandbox"
+# The image CMD (./install.sh) performs the deploy as soon as the daemon is up, so
+# this waits for its result rather than starting a second one.
+step "Waiting for the deployment"
+deployed=0
+for i in $(seq 1 45); do
+    app=$(compose exec -T test docker ps -a --format '{{.Names}} {{.Status}}' 2>/dev/null) || app=""
+    case "$app" in
+        # `docker ps` puts the uptime between the two words, so match on the
+        # health marker itself rather than a literal "Up (healthy)".
+        *"(healthy)"*)
+            ok "Deployed: $app"
+            deployed=1
+            break
+            ;;
+        *"(unhealthy)"*|*"Exited"*|*"Restarting"*|*"Dead"*)
+            fail "App did not come up cleanly: $app"
+            compose logs --tail 25 test 2>&1 | sed 's/^/    /'
+            deployed=2
+            break
+            ;;
+    esac
+    sleep 2
+done
 
-info "Sandbox is left running: compose exec test bash"
+if [ "$deployed" -eq 0 ]; then
+    fail "no app container reached a settled state in 90s - if CMD is not ./install.sh, run it with: compose exec test ./install.sh"
+    compose logs --tail 25 test 2>&1 | sed 's/^/    /'
+fi
+[ "$deployed" -eq 1 ] || exit 1
+
+info "Sandbox stays up: docker compose -f test/docker-compose.yml exec test bash"
