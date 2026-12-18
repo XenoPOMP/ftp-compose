@@ -44,12 +44,14 @@ compose up -d --build || { fail "sandbox container did not start"; exit 1; }
 
 step "Waiting for the nested daemon"
 ready=0
-for i in $(seq 1 60); do
+for i in $(seq 1 "${SANDBOX_WAIT:-300}"); do
     if compose exec -T test docker info >/dev/null 2>&1; then ready=1; break; fi
+    if [ $((i % 30)) -eq 0 ]; then info "still waiting for the nested daemon (${i}s)"; fi
     sleep 1
 done
 if [ "$ready" -ne 1 ]; then
-    fail "nested dockerd never became ready in 60s (see: docker logs test-test-1)"
+    fail "nested dockerd never became ready - the entrypoint already dumped /var/log/dockerd.log into the container log"
+    compose logs --tail 60 test 2>&1 | sed 's/^/    /'
     exit 1
 fi
 ok "Nested daemon ready"

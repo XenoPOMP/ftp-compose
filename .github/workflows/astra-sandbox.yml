@@ -90,6 +90,37 @@ jobs:
           docker ps -a
           docker compose -f test/docker-compose.yml logs --tail 200 || true
 
+      - name: Diagnose the nested daemon
+        if: failure()
+        run: |
+          set -uo pipefail
+          export COMPOSE_PROJECT_NAME="$(jq -r .name package.json)-test-prod"
+          cid="$(docker compose -f test/docker-compose.yml ps -q | head -1)"
+          if [ -z "$cid" ]; then
+            echo "the sandbox container is gone; nothing left to inspect"
+            exit 0
+          fi
+          # These are the facts that separate the candidate causes of a nested dockerd
+          # that never starts: cgroup delegation, backing filesystem for overlay2, kernel.
+          docker exec "$cid" sh -c '
+            echo "--- cgroup ---"
+            findmnt -no FSTYPE,OPTIONS /sys/fs/cgroup
+            echo "controllers: $(cat /sys/fs/cgroup/cgroup.controllers 2>/dev/null || echo none)"
+            echo "delegated:   $(cat /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || echo none)"
+            echo "--- /var/lib/docker backing fs ---"
+            findmnt -no FSTYPE,SOURCE /var/lib/docker || stat -f -c %T /var/lib/docker
+            echo "--- addresses and routes (dockerd refuses an overlapping subnet) ---"
+            ip -4 addr show
+            ip route
+            echo "--- kernel ---"
+            uname -r
+            grep -c overlay /proc/filesystems
+            echo "--- kernel log tail (apparmor/seccomp denials land here) ---"
+            dmesg 2>/dev/null | tail -n 15 || echo "(dmesg unavailable)"
+            echo "--- dockerd log ---"
+            tail -n 30 /var/log/dockerd.log
+          ' || true
+
       - name: Stage the archive
         if: always()
         run: |
