@@ -89,5 +89,5 @@ if [ ! "$deployed" -eq 1 ]; then
     exit 1
 fi
 
-compose down -v --remove-orphans &>/dev/null ; ok "Stopped compose stack after successful test run"
+compose down -v --remove-orphans &>/dev/null ; ok "Stopped compose stack after test run"
 echo $(color "$BOLD$GREEN" "APP CAN RUN AT $PROD_ENV_LABEL!")
