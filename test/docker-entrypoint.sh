@@ -34,13 +34,23 @@ dockerd_job=""
 dockerd_pid() {
     [ -f /var/run/docker.pid ] && cat /var/run/docker.pid || true
 }
+# dockerd is a direct child, so `kill -0` keeps succeeding while it lingers as a
+# zombie. Read /proc state instead, or a daemon that died in 2s is waited on for 2m.
+dockerd_alive() {
+    [ -n "$1" ] || return 1
+    line=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+    # fields are: pid (comm) state ...  - the comm here has no spaces
+    set -- $line
+    [ "$#" -ge 3 ] || return 1
+    [ "$3" != Z ]
+}
 
 stop_dockerd() {
     pid="${dockerd_job:-$(dockerd_pid)}"
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    if dockerd_alive "$pid"; then
         kill -TERM "$pid" 2>/dev/null || true
         j=0
-        while kill -0 "$pid" 2>/dev/null && [ "$j" -lt 15 ]; do
+        while dockerd_alive "$pid" && [ "$j" -lt 15 ]; do
             sleep 1
             j=$((j + 1))
         done
@@ -55,9 +65,9 @@ wait_dockerd() {
         if docker info >/dev/null 2>&1; then
             return 0
         fi
-        # A dockerd that died (usually on cgroups or the storage driver) never becomes
-        # ready, so fail the attempt now instead of waiting out the limit.
-        if [ -n "$dockerd_job" ] && ! kill -0 "$dockerd_job" 2>/dev/null; then
+        # A dockerd that died (usually on cgroups, iptables or the storage driver)
+        # never becomes ready, so fail the attempt now and keep the log for the next one.
+        if ! dockerd_alive "$dockerd_job"; then
             echo "dockerd exited after ${i}s" >&2
             return 1
         fi
@@ -82,14 +92,23 @@ start_dockerd() {
 
 if ! start_dockerd; then
     cat /var/log/dockerd.log >&2
-    # The usual reason a nested daemon cannot start on a managed CI host is that
-    # overlay2 is refused on the volume's backing filesystem. vfs always works, and the
-    # image under test is ~10 MB, so the cost is acceptable for a working sandbox.
-    echo "retrying the nested daemon with --storage-driver=vfs" >&2
+    # GitHub's runners boot a kernel whose netfilter stack is nf_tables only, while this
+    # image carries legacy iptables 1.6.0: `iptables -t nat -L -n` fails with
+    # "Module ip_tables not found in /lib/modules/<kernel>", and dockerd aborts inside
+    # "Error initializing network controller". Published ports still work because
+    # docker-proxy (userland) handles them without NAT rules.
+    echo "retrying the nested daemon with --iptables=false --ip6tables=false" >&2
     stop_dockerd
-    if ! start_dockerd --storage-driver=vfs; then
+    if ! start_dockerd --iptables=false --ip6tables=false; then
         cat /var/log/dockerd.log >&2
-        echo "nested dockerd could not be started in any mode; sandbox stays up for debugging" >&2
+        # Second suspect: overlay2 refused on the volume's backing filesystem. vfs always
+        # works and the image under test is ~10 MB, so the cost is acceptable.
+        echo "retrying the nested daemon with --storage-driver=vfs as well" >&2
+        stop_dockerd
+        if ! start_dockerd --iptables=false --ip6tables=false --storage-driver=vfs; then
+            cat /var/log/dockerd.log >&2
+            echo "nested dockerd could not be started in any mode; sandbox stays up for debugging" >&2
+        fi
     fi
 fi
 

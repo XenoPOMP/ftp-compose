@@ -44,7 +44,7 @@ compose up -d --build || { fail "sandbox container did not start"; exit 1; }
 
 step "Waiting for the nested daemon"
 ready=0
-for i in $(seq 1 "${SANDBOX_WAIT:-300}"); do
+for i in $(seq 1 "${SANDBOX_WAIT:-420}"); do
     if compose exec -T test docker info >/dev/null 2>&1; then ready=1; break; fi
     if [ $((i % 30)) -eq 0 ]; then info "still waiting for the nested daemon (${i}s)"; fi
     sleep 1
