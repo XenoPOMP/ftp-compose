@@ -23,4 +23,4 @@ docker load -i test/images/*.tar &>/dev/null    ; ok "Loaded Astra image"
 compose down &>/dev/null                        ; ok "Stopped previous compose projects"
 
 step "Running tests"
-compose up -d
+compose up -d --build
