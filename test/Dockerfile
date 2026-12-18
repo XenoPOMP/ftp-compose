@@ -12,5 +12,4 @@ RUN apt install -y --allow-unauthenticated docker.io docker-compose
 # A daemon cannot run inside a build layer, so it is started when the container starts.
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-
 CMD ["tail", "-f", "/dev/null"]
